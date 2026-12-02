@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma.js";
 
 const router = Router();
@@ -38,6 +39,37 @@ router.post("/register", async (req, res) => {
     res.status(201).json(user);
   } catch (err) {
     console.error("Register failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.post("/login", async (req, res) => {
+  try {
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is missing in .env");
+    }
+
+    const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ error: "Email and password are required" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
+    const passwordOk = user ? await bcrypt.compare(password, user.password) : false;
+
+    if (!user || !passwordOk) {
+      return res.status(401).json({ error: "Invalid email or password" });
+    }
+
+    const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, {
+      expiresIn: "1d",
+    });
+
+    res.json({ token, user: { id: user.id, name: user.name, email: user.email } });
+  } catch (err) {
+    console.error("Login failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
