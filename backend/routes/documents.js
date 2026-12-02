@@ -56,6 +56,51 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
   }
 });
 
+router.get("/", requireAuth, async (req, res) => {
+  try {
+    const documents = await prisma.document.findMany({
+      where: { userId: req.userId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        originalName: true,
+        sizeBytes: true,
+        pageCount: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+    res.json(documents);
+  } catch (err) {
+    console.error("List failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.delete("/:id", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    await prisma.document.delete({ where: { id: document.id } });
+    await unlink(path.join(UPLOAD_DIR, document.storedName)).catch(() => {});
+
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error("Delete failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
 router.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
