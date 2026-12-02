@@ -6,6 +6,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { extractPages } from "../lib/pdf-extract.js";
 
 const router = Router();
 
@@ -36,14 +37,35 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
     savedPath = path.join(UPLOAD_DIR, storedName);
     await writeFile(savedPath, file.buffer);
 
+        let pageCount = null;
+    let status = "uploaded";
+    try {
+      const pages = await extractPages(savedPath);
+      pageCount = pages.length;
+      const totalChars = pages.reduce((sum, p) => sum + p.text.length, 0);
+      status = totalChars > 0 ? "extracted" : "no_text";
+    } catch (err) {
+      console.error("Extraction failed:", err.message);
+      status = "failed";
+    }
+
     const document = await prisma.document.create({
       data: {
         userId: req.userId,
         originalName: path.basename(file.originalname).slice(0, 255),
         storedName,
         sizeBytes: file.size,
+        pageCount,
+        status,
       },
-      select: { id: true, originalName: true, sizeBytes: true, status: true, createdAt: true },
+      select: {
+        id: true,
+        originalName: true,
+        sizeBytes: true,
+        pageCount: true,
+        status: true,
+        createdAt: true,
+      },
     });
 
     res.status(201).json(document);
