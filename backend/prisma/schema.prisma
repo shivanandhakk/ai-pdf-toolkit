@@ -30,7 +30,21 @@ model Document {
   sizeBytes    Int
   pageCount    Int?
   status       String   @default("uploaded")
+  chunks       Chunk[]
   createdAt    DateTime @default(now())
 
   @@index([userId])
+}
+
+model Chunk {
+  id         Int                         @id @default(autoincrement())
+  documentId Int
+  document   Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber Int
+  chunkIndex Int
+  content    String
+  embedding  Unsupported("vector(1536)")?
+  createdAt  DateTime                    @default(now())
+
+  @@index([documentId])
 }
