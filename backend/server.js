@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import pg from "pg";
 import authRoutes from "./routes/auth.js";
+import documentRoutes from "./routes/documents.js";
 
 const { Pool } = pg;
 
@@ -12,6 +13,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 app.use(express.json());
 app.use("/api/auth", authRoutes);
+app.use("/api/documents", documentRoutes);
 
 app.get("/", (req, res) => {
   res.send("Hello from the AI PDF Toolkit backend!");
