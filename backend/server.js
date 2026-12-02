@@ -1,6 +1,7 @@
-require("dotenv").config();
-const express = require("express");
-const { Pool } = require("pg");
+import "dotenv/config";
+import express from "express";
+import pg from "pg";
+const { Pool } = pg;
 
 const app = express();
 const PORT = 4000;
