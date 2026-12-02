@@ -1,14 +1,24 @@
-import "dotenv/config";
-import { GoogleGenAI } from "@google/genai";
+import { embedDocuments, embedQuery } from "./lib/embeddings.js";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+function cosine(a, b) {
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return dot / Math.sqrt(na * nb);
+}
 
-const response = await ai.models.embedContent({
-  model: "gemini-embedding-001",
-  contents: "Hello world",
-  config: { outputDimensionality: 1536 },
+const docs = [
+  "Refunds are issued within 14 days of purchase.",
+  "The cat sleeps on the sofa all afternoon.",
+  "Employees receive 20 days of paid leave per year.",
+];
+
+const vectors = await embedDocuments(docs);
+const question = await embedQuery("How long does it take to get my money back?");
+
+docs.forEach((text, i) => {
+  console.log(cosine(question, vectors[i]).toFixed(3), "-", text);
 });
-
-const numbers = response.embeddings[0].values;
-console.log("Numbers in the embedding:", numbers.length);
-console.log("First 5 numbers:", numbers.slice(0, 5));
