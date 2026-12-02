@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -70,6 +71,22 @@ router.post("/login", async (req, res) => {
     res.json({ token, user: { id: user.id, name: user.name, email: user.email } });
   } catch (err) {
     console.error("Login failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.get("/me", requireAuth, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: { id: true, name: true, email: true, createdAt: true },
+    });
+    if (!user) {
+      return res.status(401).json({ error: "User no longer exists" });
+    }
+    res.json(user);
+  } catch (err) {
+    console.error("Me failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
