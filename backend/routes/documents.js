@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { extractPages } from "../lib/pdf-extract.js";
+import { indexDocument } from "../lib/indexer.js";
 
 const router = Router();
 
@@ -119,6 +120,31 @@ router.delete("/:id", requireAuth, async (req, res) => {
     res.json({ deleted: true });
   } catch (err) {
     console.error("Delete failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.post("/:id/index", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+    if (document.status === "no_text") {
+      return res.status(400).json({ error: "This PDF has no readable text (it may need OCR)" });
+    }
+
+    const chunks = await indexDocument(document);
+    res.json({ id: document.id, status: "indexed", chunks });
+  } catch (err) {
+    console.error("Index failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
