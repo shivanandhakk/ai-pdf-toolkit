@@ -1,10 +1,24 @@
+require("dotenv").config();
 const express = require("express");
+const { Pool } = require("pg");
 
 const app = express();
 const PORT = 4000;
 
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
 app.get("/", (req, res) => {
   res.send("Hello from the AI PDF Toolkit backend!");
+});
+
+app.get("/health", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT NOW() AS time");
+    res.json({ server: "ok", database: "ok", time: result.rows[0].time });
+  } catch (err) {
+    console.error("Health check failed:", err.message);
+    res.status(500).json({ server: "ok", database: "error" });
+  }
 });
 
 app.listen(PORT, () => {
