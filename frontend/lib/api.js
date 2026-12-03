@@ -39,3 +39,15 @@ export async function api(path, { method = "GET", body } = {}) {
   }
   return data;
 }
+
+export async function apiBlob(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_URL}${path}`, { headers });
+  if (!response.ok) {
+    throw new Error("Could not load the file");
+  }
+  return response.blob();
+}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { api, getToken, clearToken } from "@/lib/api";
+import { api, apiBlob, getToken, clearToken } from "@/lib/api";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 export default function DocumentPage() {
@@ -12,6 +12,8 @@ export default function DocumentPage() {
   const id = Number(params.id);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState("");
+  const [pdfUrl, setPdfUrl] = useState("");
+  const [previewError, setPreviewError] = useState("");
 
   useEffect(() => {
     if (!getToken()) {
@@ -33,6 +35,27 @@ export default function DocumentPage() {
         }
       });
   }, [id, router]);
+
+    useEffect(() => {
+    if (!doc) return;
+    let objectUrl = null;
+    let cancelled = false;
+
+    apiBlob(`/api/documents/${doc.id}/file`)
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewError("Could not load the preview");
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [doc]);
 
   if (error) {
     return (
@@ -70,7 +93,17 @@ export default function DocumentPage() {
             <CardTitle>PDF preview</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">The preview will appear here.</p>
+                        {previewError ? (
+              <p className="text-red-600">{previewError}</p>
+            ) : !pdfUrl ? (
+              <p className="text-muted-foreground">Loading preview...</p>
+            ) : (
+              <iframe
+                src={pdfUrl}
+                title="PDF preview"
+                className="h-[70vh] w-full rounded border"
+              />
+            )}
           </CardContent>
         </Card>
 
