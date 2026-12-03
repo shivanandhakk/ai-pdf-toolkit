@@ -47,7 +47,7 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
       const pages = await extractPages(savedPath);
       pageCount = pages.length;
       const totalChars = pages.reduce((sum, p) => sum + p.text.length, 0);
-      status = totalChars > 0 ? "extracted" : "no_text";
+      status = totalChars > 0 ? "indexing" : "no_text";
     } catch (err) {
       console.error("Extraction failed:", err.message);
       status = "failed";
@@ -71,6 +71,15 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
         createdAt: true,
       },
     });
+
+        if (status === "indexing") {
+      indexDocument({ id: document.id, storedName }).catch(async (err) => {
+        console.error("Indexing failed:", err.message);
+        await prisma.document
+          .update({ where: { id: document.id }, data: { status: "index_failed" } })
+          .catch(() => {});
+      });
+    }
 
     res.status(201).json(document);
   } catch (err) {
@@ -278,5 +287,34 @@ router.post("/:id/summary", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Something went wrong" });
   }
 });
+
+router.get("/:id/file", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="document-${document.id}.pdf"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile(path.join(UPLOAD_DIR, document.storedName), (err) => {
+      if (err && !res.headersSent) {
+        res.status(404).json({ error: "File not found" });
+      }
+    });
+  } catch (err) {
+    console.error("File failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
 
 export default router;
