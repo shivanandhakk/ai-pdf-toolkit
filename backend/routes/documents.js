@@ -10,6 +10,7 @@ import { extractPages } from "../lib/pdf-extract.js";
 import { indexDocument } from "../lib/indexer.js";
 import { searchChunks } from "../lib/search.js";
 import { answerFromChunks } from "../lib/answer.js";
+import { summarizeDocument } from "../lib/summarize.js";
 
 const router = Router();
 
@@ -245,6 +246,37 @@ router.use((err, req, res, next) => {
     return res.status(400).json({ error: "Upload failed" });
   }
   next(err);
+});
+
+router.post("/:id/summary", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const length = req.body.length ?? "short";
+    if (!["short", "detailed", "keypoints"].includes(length)) {
+      return res.status(400).json({ error: "length must be short, detailed or keypoints" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const summary = await summarizeDocument(document, length);
+    if (!summary) {
+      return res.status(400).json({ error: "This PDF has no readable text (it may need OCR)" });
+    }
+
+    res.json({ length, summary });
+  } catch (err) {
+    console.error("Summary failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
 });
 
 export default router;
