@@ -8,6 +8,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { extractPages } from "../lib/pdf-extract.js";
 import { indexDocument } from "../lib/indexer.js";
+import { searchChunks } from "../lib/search.js";
 
 const router = Router();
 
@@ -145,6 +146,33 @@ router.post("/:id/index", requireAuth, async (req, res) => {
     res.json({ id: document.id, status: "indexed", chunks });
   } catch (err) {
     console.error("Index failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.post("/:id/search", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const { query } = req.body;
+    if (typeof query !== "string" || !query.trim() || query.length > 500) {
+      return res.status(400).json({ error: "Send a question of 1 to 500 characters" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const results = await searchChunks(document.id, query.trim(), 5);
+    res.json({ results });
+  } catch (err) {
+    console.error("Search failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
