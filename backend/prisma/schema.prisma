@@ -19,6 +19,7 @@ model User {
   password  String
   createdAt DateTime @default(now())
   documents Document[]
+  conversations Conversation[]
 }
 
 model Document {
@@ -31,6 +32,7 @@ model Document {
   pageCount    Int?
   status       String   @default("uploaded")
   chunks       Chunk[]
+  conversations Conversation[]
   createdAt    DateTime @default(now())
 
   @@index([userId])
@@ -47,4 +49,29 @@ model Chunk {
   createdAt  DateTime                    @default(now())
 
   @@index([documentId])
+}
+
+model Conversation {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId Int
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  messages   Message[]
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([documentId])
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  sources        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
 }

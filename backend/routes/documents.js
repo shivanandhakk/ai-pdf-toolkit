@@ -9,6 +9,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { extractPages } from "../lib/pdf-extract.js";
 import { indexDocument } from "../lib/indexer.js";
 import { searchChunks } from "../lib/search.js";
+import { answerFromChunks } from "../lib/answer.js";
 
 const router = Router();
 
@@ -173,6 +174,65 @@ router.post("/:id/search", requireAuth, async (req, res) => {
     res.json({ results });
   } catch (err) {
     console.error("Search failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+router.post("/:id/chat", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const { question, conversationId } = req.body;
+    if (typeof question !== "string" || !question.trim() || question.length > 500) {
+      return res.status(400).json({ error: "Send a question of 1 to 500 characters" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+    if (document.status !== "indexed") {
+      return res.status(400).json({ error: "Document is not indexed yet" });
+    }
+
+    let conversation;
+    if (conversationId !== undefined) {
+      const convId = Number(conversationId);
+      if (!Number.isInteger(convId)) {
+        return res.status(400).json({ error: "Invalid conversation id" });
+      }
+      conversation = await prisma.conversation.findFirst({
+        where: { id: convId, userId: req.userId, documentId: document.id },
+      });
+      if (!conversation) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+    } else {
+      conversation = await prisma.conversation.create({
+        data: { userId: req.userId, documentId: document.id },
+      });
+    }
+
+    const cleanQuestion = question.trim();
+    const chunks = await searchChunks(document.id, cleanQuestion, 5);
+    const answer = await answerFromChunks(cleanQuestion, chunks);
+    const sources = [...new Set(chunks.map((c) => c.pageNumber))].sort((a, b) => a - b);
+
+    await prisma.message.createMany({
+      data: [
+        { conversationId: conversation.id, role: "user", content: cleanQuestion },
+        { conversationId: conversation.id, role: "assistant", content: answer, sources },
+      ],
+    });
+
+    res.json({ conversationId: conversation.id, answer, sources });
+  } catch (err) {
+    console.error("Chat failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
