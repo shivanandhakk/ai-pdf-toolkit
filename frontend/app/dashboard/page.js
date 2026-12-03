@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, getToken, clearToken } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import Link from "next/link";
 
 const MAX_SIZE = 10 * 1024 * 1024;
 
@@ -162,8 +163,12 @@ export default function DashboardPage() {
                 <Card key={doc.id}>
                   <CardContent className="flex items-center justify-between gap-4 py-4">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{doc.originalName}</p>
-                      <p className="text-sm text-muted-foreground">
+                                              <Link
+                        href={`/documents/${doc.id}`}
+                        className="block truncate font-medium hover:underline"
+                      >
+                        {doc.originalName}
+                      </Link>                      <p className="text-sm text-muted-foreground">
                         {formatSize(doc.sizeBytes)}
                         {doc.pageCount ? ` · ${doc.pageCount} pages` : ""}
                         {" · "}
