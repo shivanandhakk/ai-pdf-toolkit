@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, apiBlob, getToken, clearToken } from "@/lib/api";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import ChatPanel from "@/components/chat-panel";
 
 export default function DocumentPage() {
   const params = useParams();
@@ -36,7 +37,7 @@ export default function DocumentPage() {
       });
   }, [id, router]);
 
-    useEffect(() => {
+  useEffect(() => {
     if (!doc) return;
     let objectUrl = null;
     let cancelled = false;
@@ -93,7 +94,7 @@ export default function DocumentPage() {
             <CardTitle>PDF preview</CardTitle>
           </CardHeader>
           <CardContent>
-                        {previewError ? (
+            {previewError ? (
               <p className="text-red-600">{previewError}</p>
             ) : !pdfUrl ? (
               <p className="text-muted-foreground">Loading preview...</p>
@@ -118,7 +119,7 @@ export default function DocumentPage() {
                 &quot;Ready&quot; label.
               </p>
             ) : (
-              <p className="text-muted-foreground">The chat will appear here.</p>
+              <ChatPanel documentId={doc.id} />
             )}
           </CardContent>
         </Card>
