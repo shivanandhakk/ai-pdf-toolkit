@@ -16,12 +16,14 @@ try {
       typeof email !== "string" ||
       typeof password !== "string" ||
       !name.trim() ||
-      !email.includes("@")
-    ) {
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())    ) {
       return res.status(400).json({ error: "Valid name, email and password are required" });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ error: "Password must be at least 8 characters" });
+        if (name.length > 100 || email.length > 254) {
+      return res.status(400).json({ error: "Name or email is too long" });
+    }
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({ error: "Password must be 8 to 72 characters" });
     }
 
     const cleanEmail = email.trim().toLowerCase();

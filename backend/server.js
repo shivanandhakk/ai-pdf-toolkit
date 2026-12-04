@@ -5,6 +5,7 @@ import authRoutes from "./routes/auth.js";
 import documentRoutes from "./routes/documents.js";
 import cors from "cors";
 import { apiLimiter } from "./middleware/rate-limit.js";
+import helmet from "helmet";
 
 const { Pool } = pg;
 
@@ -13,6 +14,7 @@ const PORT = 4000;
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:3000" }));
 
 app.use(express.json());
