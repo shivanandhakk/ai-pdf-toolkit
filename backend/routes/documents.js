@@ -12,6 +12,7 @@ import { searchChunks } from "../lib/search.js";
 import { answerFromChunks } from "../lib/answer.js";
 import { summarizeDocument } from "../lib/summarize.js";
 import { rewriteQuestion } from "../lib/rewrite.js";
+import { aiLimiter } from "../middleware/rate-limit.js";
 
 const router = Router();
 
@@ -137,8 +138,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/:id/index", requireAuth, async (req, res) => {
-  try {
+router.post("/:id/index", requireAuth, aiLimiter, async (req, res) => {  try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "Invalid document id" });
@@ -162,8 +162,7 @@ router.post("/:id/index", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/:id/search", requireAuth, async (req, res) => {
-  try {
+router.post("/:id/search", requireAuth, aiLimiter, async (req, res) => {  try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "Invalid document id" });
@@ -189,8 +188,7 @@ router.post("/:id/search", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/:id/chat", requireAuth, async (req, res) => {
-  try {
+router.post("/:id/chat", requireAuth, aiLimiter, async (req, res) => {  try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "Invalid document id" });
@@ -268,8 +266,7 @@ router.use((err, req, res, next) => {
   next(err);
 });
 
-router.post("/:id/summary", requireAuth, async (req, res) => {
-  try {
+router.post("/:id/summary", requireAuth, aiLimiter, async (req, res) => {  try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "Invalid document id" });
