@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { api, apiBlob, getToken, clearToken } from "@/lib/api";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import ChatPanel from "@/components/chat-panel";
+import SummaryPanel from "@/components/summary-panel";
 
 export default function DocumentPage() {
   const params = useParams();
@@ -124,6 +125,22 @@ export default function DocumentPage() {
           </CardContent>
         </Card>
       </main>
+
+              <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {["no_text", "failed"].includes(doc.status) ? (
+              <p className="text-muted-foreground">
+                This document has no readable text, so it cannot be summarised.
+              </p>
+            ) : (
+              <SummaryPanel documentId={doc.id} />
+            )}
+          </CardContent>
+        </Card>
+        
     </div>
   );
 }
