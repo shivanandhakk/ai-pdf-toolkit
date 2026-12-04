@@ -11,6 +11,7 @@ import { indexDocument } from "../lib/indexer.js";
 import { searchChunks } from "../lib/search.js";
 import { answerFromChunks } from "../lib/answer.js";
 import { summarizeDocument } from "../lib/summarize.js";
+import { rewriteQuestion } from "../lib/rewrite.js";
 
 const router = Router();
 
@@ -228,9 +229,19 @@ router.post("/:id/chat", requireAuth, async (req, res) => {
       });
     }
 
-    const cleanQuestion = question.trim();
-    const chunks = await searchChunks(document.id, cleanQuestion, 5);
-    const answer = await answerFromChunks(cleanQuestion, chunks);
+        const cleanQuestion = question.trim();
+
+    const previous = await prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { id: "desc" },
+      take: 6,
+      select: { role: true, content: true },
+    });
+    const history = previous.reverse();
+
+    const searchQuestion = await rewriteQuestion(cleanQuestion, history);
+    const chunks = await searchChunks(document.id, searchQuestion, 5);
+    const answer = await answerFromChunks(cleanQuestion, chunks, history);
     const sources = [...new Set(chunks.map((c) => c.pageNumber))].sort((a, b) => a - b);
 
     await prisma.message.createMany({
