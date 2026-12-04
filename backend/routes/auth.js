@@ -3,11 +3,12 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { authLimiter } from "../middleware/rate-limit.js";
 
 const router = Router();
 
-router.post("/register", async (req, res) => {
-  try {
+router.post("/register", authLimiter, async (req, res) => {
+try {
     const { name, email, password } = req.body;
 
     if (
@@ -44,8 +45,8 @@ router.post("/register", async (req, res) => {
   }
 });
 
-router.post("/login", async (req, res) => {
-  try {
+router.post("/login", authLimiter, async (req, res) => {
+try {
     if (!process.env.JWT_SECRET) {
       throw new Error("JWT_SECRET is missing in .env");
     }
