@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, apiBlob, getToken, clearToken } from "@/lib/api";
@@ -8,7 +8,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import ChatPanel from "@/components/chat-panel";
 import SummaryPanel from "@/components/summary-panel";
 
-export default function DocumentPage() {
+function DocumentView() {
   const params = useParams();
   const router = useRouter();
   const id = Number(params.id);
@@ -142,5 +142,19 @@ export default function DocumentPage() {
         </Card>
         
     </div>
+  );
+}
+
+export default function DocumentPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center">
+          <p className="text-muted-foreground">Loading...</p>
+        </main>
+      }
+    >
+      <DocumentView />
+    </Suspense>
   );
 }
