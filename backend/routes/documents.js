@@ -19,7 +19,8 @@ const router = Router();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_DOCUMENTS = 5;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -31,6 +32,13 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
     const file = req.file;
     if (!file) {
       return res.status(400).json({ error: "No file uploaded. Use the field name 'file'" });
+    }
+
+        const documentCount = await prisma.document.count({ where: { userId: req.userId } });
+    if (documentCount >= MAX_DOCUMENTS) {
+      return res.status(403).json({
+        error: `You can keep up to ${MAX_DOCUMENTS} documents. Delete one to upload another.`,
+      });
     }
 
     const header = file.buffer.subarray(0, 5).toString("latin1");
@@ -251,7 +259,7 @@ router.post("/:id/chat", requireAuth, aiLimiter, async (req, res) => {  try {
 router.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({ error: "File too large (max 10 MB)" });
+            return res.status(413).json({ error: "File too large (max 5 MB)" });
     }
     return res.status(400).json({ error: "Upload failed" });
   }

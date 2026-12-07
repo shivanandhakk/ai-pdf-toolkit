@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_SIZE = 5 * 1024 * 1024;
 
 const STATUS_LABELS = {
   indexing: { text: "Preparing...", style: "bg-yellow-100 text-yellow-800" },
@@ -74,7 +74,7 @@ export default function DashboardPage() {
       return;
     }
     if (file.size > MAX_SIZE) {
-      setError("File is too large (maximum 10 MB)");
+      setError("File is too large (maximum 5 MB)");
       return;
     }
 
