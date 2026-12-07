@@ -1,10 +1,7 @@
-import path from "path";
-import { fileURLToPath } from "url";
 import { extractPages } from "./pdf-extract.js";
 import { generateText } from "./gemini.js";
+import { readStoredFile } from "./storage.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
 const MAX_CHARS = 60000;
 
 const STYLES = {
@@ -20,7 +17,10 @@ const RULES = `You summarize documents.
 - Summarize only what the text says. Do not invent facts.`;
 
 export async function summarizeDocument(document, length) {
-  const pages = await extractPages(path.join(UPLOAD_DIR, document.storedName));
+  const data = await readStoredFile(document.id);
+  if (!data) throw new Error("File data not found");
+
+  const pages = await extractPages(data);
   let text = pages
     .filter((p) => p.text)
     .map((p) => `[Page ${p.pageNumber}]\n${p.text}`)

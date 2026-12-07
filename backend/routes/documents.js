@@ -13,6 +13,7 @@ import { answerFromChunks } from "../lib/answer.js";
 import { summarizeDocument } from "../lib/summarize.js";
 import { rewriteQuestion } from "../lib/rewrite.js";
 import { aiLimiter } from "../middleware/rate-limit.js";
+import { readStoredFile } from "../lib/storage.js";
 
 const router = Router();
 
@@ -26,7 +27,6 @@ const upload = multer({
 });
 
 router.post("/", requireAuth, upload.single("file"), async (req, res) => {
-  let savedPath = null;
   try {
     const file = req.file;
     if (!file) {
@@ -38,15 +38,10 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
       return res.status(400).json({ error: "File is not a valid PDF" });
     }
 
-    const storedName = randomUUID() + ".pdf";
-    await mkdir(UPLOAD_DIR, { recursive: true });
-    savedPath = path.join(UPLOAD_DIR, storedName);
-    await writeFile(savedPath, file.buffer);
-
-        let pageCount = null;
+    let pageCount = null;
     let status = "uploaded";
     try {
-      const pages = await extractPages(savedPath);
+      const pages = await extractPages(file.buffer);
       pageCount = pages.length;
       const totalChars = pages.reduce((sum, p) => sum + p.text.length, 0);
       status = totalChars > 0 ? "indexing" : "no_text";
@@ -59,10 +54,11 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
       data: {
         userId: req.userId,
         originalName: path.basename(file.originalname).slice(0, 255),
-        storedName,
+        storedName: randomUUID() + ".pdf",
         sizeBytes: file.size,
         pageCount,
         status,
+        file: { create: { data: file.buffer } },
       },
       select: {
         id: true,
@@ -74,8 +70,8 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
       },
     });
 
-        if (status === "indexing") {
-      indexDocument({ id: document.id, storedName }).catch(async (err) => {
+    if (status === "indexing") {
+      indexDocument({ id: document.id }).catch(async (err) => {
         console.error("Indexing failed:", err.message);
         await prisma.document
           .update({ where: { id: document.id }, data: { status: "index_failed" } })
@@ -85,9 +81,6 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
 
     res.status(201).json(document);
   } catch (err) {
-    if (savedPath) {
-      await unlink(savedPath).catch(() => {});
-    }
     console.error("Upload failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
@@ -129,7 +122,6 @@ router.delete("/:id", requireAuth, async (req, res) => {
     }
 
     await prisma.document.delete({ where: { id: document.id } });
-    await unlink(path.join(UPLOAD_DIR, document.storedName)).catch(() => {});
 
     res.json({ deleted: true });
   } catch (err) {
@@ -305,19 +297,21 @@ router.get("/:id/file", requireAuth, async (req, res) => {
 
     const document = await prisma.document.findFirst({
       where: { id, userId: req.userId },
+      select: { id: true },
     });
     if (!document) {
       return res.status(404).json({ error: "Document not found" });
     }
 
+    const data = await readStoredFile(document.id);
+    if (!data) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="document-${document.id}.pdf"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.sendFile(path.join(UPLOAD_DIR, document.storedName), (err) => {
-      if (err && !res.headersSent) {
-        res.status(404).json({ error: "File not found" });
-      }
-    });
+    res.send(Buffer.from(data));
   } catch (err) {
     console.error("File failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });

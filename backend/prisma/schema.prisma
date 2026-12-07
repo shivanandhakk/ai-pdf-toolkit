@@ -32,6 +32,7 @@ model Document {
   pageCount    Int?
   status       String   @default("uploaded")
   chunks       Chunk[]
+  file         DocumentFile?
   conversations Conversation[]
   createdAt    DateTime @default(now())
 
@@ -74,4 +75,10 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId])
+}
+
+model DocumentFile {
+  documentId Int      @id
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  data       Bytes
 }

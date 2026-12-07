@@ -9,8 +9,9 @@ const PDFJS_DIR = path.join(__dirname, "..", "node_modules", "pdfjs-dist");
 const standardFontDataUrl = pathToFileURL(path.join(PDFJS_DIR, "standard_fonts") + path.sep).href;
 const cMapUrl = pathToFileURL(path.join(PDFJS_DIR, "cmaps") + path.sep).href;
 
-export async function extractPages(filePath) {
-  const data = new Uint8Array(await readFile(filePath));
+export async function extractPages(input) {
+  const bytes = typeof input === "string" ? await readFile(input) : input;
+  const data = new Uint8Array(bytes);
     const loadingTask = getDocument({
     data,
     standardFontDataUrl,

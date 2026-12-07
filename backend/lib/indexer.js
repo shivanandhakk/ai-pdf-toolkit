@@ -4,13 +4,16 @@ import { prisma } from "./prisma.js";
 import { extractPages } from "./pdf-extract.js";
 import { chunkText } from "./chunk.js";
 import { embedDocuments } from "./embeddings.js";
+import { readStoredFile } from "./storage.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
 
 export async function indexDocument(document) {
-  const pages = await extractPages(path.join(UPLOAD_DIR, document.storedName));
-
+    const data = await readStoredFile(document.id);
+  if (!data) throw new Error("File data not found");
+  const pages = await extractPages(data);
+  
   const chunks = [];
   for (const page of pages) {
     for (const content of chunkText(page.text)) {
