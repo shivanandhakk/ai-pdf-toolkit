@@ -27,6 +27,22 @@ const upload = multer({
   limits: { fileSize: MAX_SIZE, files: 1 },
 });
 
+// Documents being indexed by this server right now
+const activeJobs = new Set();
+
+// Index in the background. The document's status shows the progress.
+function startIndexing(id) {
+  activeJobs.add(id);
+  indexDocument({ id })
+    .catch(async (err) => {
+      console.error("Indexing failed:", err.message);
+      await prisma.document
+        .update({ where: { id }, data: { status: "index_failed" } })
+        .catch(() => {});
+    })
+    .finally(() => activeJobs.delete(id));
+}
+
 router.post("/", requireAuth, upload.single("file"), async (req, res) => {
   try {
     const file = req.file;
@@ -79,12 +95,7 @@ router.post("/", requireAuth, upload.single("file"), async (req, res) => {
     });
 
     if (status === "indexing") {
-      indexDocument({ id: document.id }).catch(async (err) => {
-        console.error("Indexing failed:", err.message);
-        await prisma.document
-          .update({ where: { id: document.id }, data: { status: "index_failed" } })
-          .catch(() => {});
-      });
+      startIndexing(document.id);
     }
 
     res.status(201).json(document);
@@ -154,8 +165,19 @@ router.post("/:id/index", requireAuth, aiLimiter, async (req, res) => {  try {
       return res.status(400).json({ error: "This PDF has no readable text (it may need OCR)" });
     }
 
-    const chunks = await indexDocument(document);
-    res.json({ id: document.id, status: "indexed", chunks });
+    if (document.status === "failed") {
+      return res.status(400).json({ error: "This PDF could not be read" });
+    }
+    if (activeJobs.has(document.id)) {
+      return res.status(409).json({ error: "This document is already being prepared" });
+    }
+
+    await prisma.document.update({
+      where: { id: document.id },
+      data: { status: "indexing" },
+    });
+    startIndexing(document.id);
+    res.status(202).json({ id: document.id, status: "indexing" });
   } catch (err) {
     console.error("Index failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
@@ -184,6 +206,44 @@ router.post("/:id/search", requireAuth, aiLimiter, async (req, res) => {  try {
     res.json({ results });
   } catch (err) {
     console.error("Search failed:", err.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+// The latest conversation about a document, so a page reload keeps the chat
+router.get("/:id/chat", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    const document = await prisma.document.findFirst({
+      where: { id, userId: req.userId },
+      select: { id: true },
+    });
+    if (!document) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const conversation = await prisma.conversation.findFirst({
+      where: { documentId: document.id, userId: req.userId, messages: { some: {} } },
+      orderBy: { id: "desc" },
+      select: {
+        id: true,
+        messages: {
+          orderBy: { id: "asc" },
+          select: { role: true, content: true, sources: true },
+        },
+      },
+    });
+
+    res.json({
+      conversationId: conversation?.id ?? null,
+      messages: conversation?.messages ?? [],
+    });
+  } catch (err) {
+    console.error("Chat history failed:", err.message);
     res.status(500).json({ error: "Something went wrong" });
   }
 });

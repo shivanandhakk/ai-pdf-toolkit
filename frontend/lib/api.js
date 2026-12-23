@@ -13,6 +13,15 @@ export function clearToken() {
   localStorage.removeItem("token");
 }
 
+// fetch, but with a clear message when the server cannot be reached
+async function request(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error("Cannot reach the server. Please try again in a moment.");
+  }
+}
+
 export async function api(path, { method = "GET", body } = {}) {
   const headers = {};
   const token = getToken();
@@ -21,7 +30,7 @@ export async function api(path, { method = "GET", body } = {}) {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   if (body && !isForm) headers["Content-Type"] = "application/json";
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await request(`${API_URL}${path}`, {
     method,
     headers,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
@@ -35,7 +44,9 @@ export async function api(path, { method = "GET", body } = {}) {
   }
 
   if (!response.ok) {
-    throw new Error((data && data.error) || "Something went wrong");
+    const error = new Error((data && data.error) || "Something went wrong");
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -45,9 +56,43 @@ export async function apiBlob(path) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${API_URL}${path}`, { headers });
+  const response = await request(`${API_URL}${path}`, { headers });
   if (!response.ok) {
     throw new Error("Could not load the file");
   }
   return response.blob();
+}
+
+// Send a form to the backend and save the PDF it returns
+export async function apiDownload(path, formData, filename) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await request(`${API_URL}${path}`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  if (!response.ok) {
+    let message = "Something went wrong";
+    try {
+      const data = await response.json();
+      if (data && data.error) message = data.error;
+    } catch {
+      // keep the default message
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
